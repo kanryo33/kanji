@@ -1419,6 +1419,7 @@ function charCands(ch){
   const base = new Set();
   (d[0] || []).forEach(r => { const h = kataToHira(r).replace(/[.\-]/g, ""); if (h) base.add(h); });
   (d[1] || []).forEach(r => {
+    if (r.charAt(0) === "-") return;            // 「-り」「-と」等の接尾読みは単独では使わない
     const stem = r.split(/[.\-]/)[0], full = r.replace(/[.\-]/g, "");
     if (stem) base.add(stem);
     if (full) base.add(full);
@@ -1464,11 +1465,11 @@ function rowSegments(rowStr){
   const chars = [...rowStr], map = wordMap(), ov = state.overrides || {}, segs = [];
   let i = 0;
   while (i < chars.length){
-    if (!isKanji(chars[i])){ i++; continue; }
     let hit = null;
     const maxLen = Math.min(8, chars.length - i);
     for (let L = maxLen; L >= 1; L--){
       const s = chars.slice(i, i + L).join("");
+      if (!isKanji(s)) continue;               // 語のどこかに漢字が必要（お寺・カツ丼 等は仮名始まり）
       const r = Object.prototype.hasOwnProperty.call(ov, s) ? ov[s] : map.get(s);
       if (r){ hit = { len: L, text: s, reading: r }; break; }
     }
