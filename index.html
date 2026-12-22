@@ -1433,7 +1433,14 @@ function charCands(ch){
 }
 /* 語の読みを 1 字ずつに割り当てる（失敗時 null → 語全体を中央に表示） */
 function alignReading(surf, reading){
-  const sc = [...surf], rc = [...reading];
+  const scAll = [...surf], rcAll = [...reading];
+  if (!scAll.length || !rcAll.length) return null;
+  // 送り仮名（語頭・語尾の仮名で読みと一致する部分）を先に外す
+  let a = 0, b = scAll.length, m0 = 0, m1 = rcAll.length;
+  const lead = [], tail = [];
+  while (a < b && !isKanji(scAll[a]) && rcAll[m0] === scAll[a]){ lead.push(null); a++; m0++; }
+  while (b > a && !isKanji(scAll[b - 1]) && rcAll[m1 - 1] === scAll[b - 1]){ tail.unshift(null); b--; m1--; }
+  const sc = scAll.slice(a, b), rc = rcAll.slice(m0, m1);
   const memo = new Map();
   function go(i, j){
     const key = i + "," + j;
@@ -1443,22 +1450,28 @@ function alignReading(surf, reading){
       res = (j === rc.length) ? [] : null;
     } else if (!isKanji(sc[i])){
       if (rc[j] === sc[i]){
-        const tail = go(i + 1, j + 1);
-        if (tail) res = [null].concat(tail);
+        const t = go(i + 1, j + 1);
+        if (t) res = [null].concat(t);
       }
     } else {
       const cands = charCands(sc[i]);
       for (const c of cands){
         if (j + c.length <= rc.length && rc.slice(j, j + c.length).join("") === c){
-          const tail = go(i + 1, j + c.length);
-          if (tail){ res = [c].concat(tail); break; }
+          const t = go(i + 1, j + c.length);
+          if (t){ res = [c].concat(t); break; }
         }
+      }
+      // 最後の漢字：語幹が読みの頭になっている場合（食＝たべる → た、丼＝どんぶり → どん）
+      if (!res && i === sc.length - 1 && j < rc.length){
+        const rem = rc.slice(j).join("");
+        if (cands.some(c => c.startsWith(rem))) res = [rem];
       }
     }
     memo.set(key, res);
     return res;
   }
-  return go(0, 0);
+  const core = go(0, 0);
+  return core ? lead.concat(core, tail) : null;
 }
 /* 1 行を語に切り分け（最長一致） */
 function rowSegments(rowStr){
